@@ -1,0 +1,45 @@
+{
+  "name": "music-masters-backend",
+  "version": "1.0.0",
+  "description": "Music Masters API",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "postinstall": "node scripts/postinstall.js",
+    "dev": "node src/server.js",
+    "dev:watch": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "prestart": "npm run prisma:generate",
+    "prisma:generate": "node scripts/runPrisma.js generate --schema=prisma/schema.prisma",
+    "prisma:migrate": "node scripts/runPrisma.js migrate dev --schema=prisma/schema.prisma",
+    "prisma:deploy": "node scripts/runPrisma.js migrate deploy --schema=prisma/schema.prisma",
+    "prisma:status": "node scripts/runPrisma.js migrate status --schema=prisma/schema.prisma",
+    "prisma:seed": "node prisma/seed.js",
+    "db:setup": "npm run prisma:generate && npm run prisma:deploy && npm run prisma:seed",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.4.1",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-mongo-sanitize": "^2.2.0",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "prisma": "^6.4.1",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^14.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "supertest": "^7.0.0",
+    "vitest": "^3.0.8"
+  }
+}

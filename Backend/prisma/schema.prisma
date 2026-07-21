@@ -1,0 +1,533 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleCode {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum ExamType {
+  THEORY
+  PRACTICAL
+}
+
+enum ExamCycle {
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  YEARLY
+}
+
+enum StatusCode {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+  IN_PROGRESS
+  NOT_STARTED
+  LOCKED
+  PENDING
+  APPROVED
+  REJECTED
+  SETUP
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  code        RoleCode @unique
+  name        String
+  permissions String[]
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id                String                  @id @default(cuid())
+  email             String                  @unique
+  passwordHash      String
+  displayName       String
+  externalId        String?                 @unique
+  roleId            String
+  role              Role                    @relation(fields: [roleId], references: [id])
+  campusId          String?
+  campus            Campus?                 @relation(fields: [campusId], references: [id])
+  metadata          Json?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  refreshTokens     RefreshToken[]
+  sessionAudits     SessionAudit[]
+  examAttempts      ExamAttempt[]
+  practicalAttempts PracticalAttempt[]
+  practicalProgress PracticalStageProgress[]
+  notifications     Notification[]          @relation("TargetNotifications")
+  certificates      Certificate[]
+  enrollments       Enrollment[]
+  teacherMaterials  Material[]              @relation("MaterialAuthor")
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+  tokenId    String   @unique
+  tokenHash  String
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model SessionAudit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  event     String
+  ipAddress String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model Campus {
+  id                String      @id
+  name              String
+  city              String
+  principal         String
+  coordinators      Json?
+  curriculum        String[]    @default([])
+  teachers          Int         @default(0)
+  students          Int         @default(0)
+  status            StatusCode  @default(ACTIVE)
+  classesCreated    Int         @default(0)
+  metadata          Json?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  users             User[]
+  classrooms        Classroom[]
+  subscriptions     Subscription[]
+  billingTxns       BillingTransaction[]
+  absenceAdjustments AbsenceAdjustment[]
+}
+
+model Classroom {
+  id             String       @id
+  campusId       String?
+  campus         Campus?      @relation(fields: [campusId], references: [id])
+  name           String
+  board          String
+  instrument     String
+  grade          String
+  section        String
+  mode           String
+  capacity       Int
+  enrolled       Int
+  schedule       String
+  status         StatusCode   @default(ACTIVE)
+  materials      Int          @default(0)
+  avgAttendance  Int          @default(0)
+  nextClass      String?
+  announcements  Json?
+  recentAttendance Json?
+  studentsData   Json?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  exams          Exam[]
+  enrollments    Enrollment[]
+  materialsList  Material[]
+}
+
+model Enrollment {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  status      StatusCode @default(ACTIVE)
+  attendance  Int?
+  avgScore    Int?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, classroomId])
+}
+
+model Curriculum {
+  id        String     @id @default(cuid())
+  unit      String
+  title     String
+  topics    String[]   @default([])
+  status    StatusCode
+  progress  Int
+  resources String[]   @default([])
+  metadata  Json?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Instrument {
+  id        String   @id
+  name      String
+  icon      String
+  color     String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Exam {
+  id           String     @id
+  title        String
+  classroomId  String?
+  classroom    Classroom? @relation(fields: [classroomId], references: [id])
+  className    String?
+  board        String?
+  type         ExamType
+  cycle        ExamCycle
+  date         String?
+  time         String?
+  duration     Int?
+  maxMarks     Int?
+  rubricId     String?
+  gradingMode  String?
+  status       StatusCode
+  totalStudents Int?
+  submitted    Int?
+  metadata     Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  questions    Question[]
+  attempts     ExamAttempt[]
+}
+
+model Question {
+  id           String   @id @default(cuid())
+  examId       String?
+  exam         Exam?    @relation(fields: [examId], references: [id])
+  type         String
+  question     String
+  options      String[]  @default([])
+  correct      Int?
+  items        String[]  @default([])
+  correctOrder String[]  @default([])
+  section      String?
+  sampleAnswer String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ExamAttempt {
+  id            String      @id @default(cuid())
+  examId         String?
+  exam           Exam?       @relation(fields: [examId], references: [id])
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  cycle          ExamCycle
+  examName       String
+  date           String
+  time           String
+  score          String
+  percentage     Int
+  statusLabel    String
+  totalCorrect   Int?
+  totalQuestions Int?
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  answersList    ExamAnswer[]
+  sectionScoresList ExamAttemptSectionScore[]
+  dragDropAttempts DragDropAttempt[]
+}
+
+model ExamAnswer {
+  id          String      @id @default(cuid())
+  attemptId   String
+  attempt     ExamAttempt @relation(fields: [attemptId], references: [id])
+  questionId  String
+  questionRef String?
+  answerKind  String?
+  answerText  String?
+  answerItems String[]    @default([])
+  answerX     Float?
+  answerY     Float?
+  isCorrect   Boolean
+  createdAt   DateTime    @default(now())
+}
+
+model ExamAttemptSectionScore {
+  id         String      @id @default(cuid())
+  attemptId  String
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id])
+  section    String
+  correct    Int
+  total      Int
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([attemptId, section])
+  @@index([attemptId])
+}
+
+model DragDropQuestion {
+  id             String   @id @default(cuid())
+  questionId     String   @unique
+  answerKey      String?
+  answerLabel    String?
+  staffImage     String?
+  answerImage    String?
+  correctX       Float
+  correctY       Float
+  tolerance      Float    @default(0.08)
+  marks          Float    @default(1)
+  allowOverwrite Boolean  @default(true)
+  metadata       Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  attempts       DragDropAttempt[]
+}
+
+model DragDropAttempt {
+  id          String           @id @default(cuid())
+  attemptId   String
+  attempt     ExamAttempt      @relation(fields: [attemptId], references: [id])
+  configId    String?
+  config      DragDropQuestion? @relation(fields: [configId], references: [id])
+  questionId  String
+  answerKey   String?
+  droppedX    Float
+  droppedY    Float
+  correctX    Float?
+  correctY    Float?
+  tolerance   Float?
+  distance    Float?
+  isCorrect   Boolean
+  marksAwarded Float           @default(0)
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+model PracticalAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  stage      String
+  score      Int
+  passed     Boolean
+  payload    Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model PracticalStageProgress {
+  id         String     @id @default(cuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id])
+  stage      String
+  name       String
+  status     StatusCode
+  score      Int
+  attempts   Int
+  maxAttempts Int
+  minAttempts Int
+  metadata   Json?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@unique([userId, stage])
+}
+
+model Rubric {
+  id         String           @id
+  name       String
+  type       ExamType
+  createdOn  String
+  lastUsed   String
+  usageCount Int
+  metadata   Json?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  criteria   RubricCriterion[]
+}
+
+model RubricCriterion {
+  id          String   @id @default(cuid())
+  rubricId    String
+  rubric      Rubric   @relation(fields: [rubricId], references: [id])
+  name        String
+  weightage   Int
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  type          String
+  message       String
+  time          String?
+  read          Boolean  @default(false)
+  target        String?
+  channel       String?
+  sentOn        String?
+  targetUserId  String?
+  targetUser    User?    @relation("TargetNotifications", fields: [targetUserId], references: [id])
+  metadata      Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ApprovalRequest {
+  id           String     @id
+  type         String
+  fromLabel    String
+  field        String
+  value        String
+  date         String
+  status       StatusCode @default(PENDING)
+  requestedBy  String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  metadata     Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model TeacherAllocation {
+  id          String     @id @default(cuid())
+  teacherId   String
+  name        String
+  instrument  String
+  campus      String
+  classes     Json
+  status      StatusCode @default(ACTIVE)
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model SubscriptionPlan {
+  id           String   @id @default(cuid())
+  category     String
+  name         String
+  monthlyPrice Int
+  yearlyPrice  Int
+  students     String
+  features     String[]  @default([])
+  status       String
+  subscribers  Int
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Subscription {
+  id           String   @id @default(cuid())
+  entity       String
+  category     String
+  planName     String
+  amount       Int?
+  classes     String[]   @default([])
+  campusId     String?
+  campus       Campus?  @relation(fields: [campusId], references: [id])
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BillingTransaction {
+  id         String   @id
+  entity     String
+  category   String
+  plan       String
+  amount     Int
+  method     String
+  date       String
+  status     String
+  campusId   String?
+  campus     Campus?  @relation(fields: [campusId], references: [id])
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model AbsenceAdjustment {
+  id          String     @id
+  entity      String
+  category    String
+  student     String
+  originalFee Int
+  adjustedFee Int
+  reason      String
+  approvedBy  String
+  date        String
+  status      StatusCode
+  campusId    String?
+  campus      Campus?    @relation(fields: [campusId], references: [id])
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Certificate {
+  id         String   @id
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  quarter    String
+  level      String
+  instrument String
+  date       String
+  status     String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model TrainingProgram {
+  id          String     @id
+  title       String
+  provider    String
+  duration    String
+  startDate   String
+  status      StatusCode
+  progress    Int
+  certified   Boolean
+  description String
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Material {
+  id           String     @id @default(cuid())
+  classroomId  String?
+  classroom    Classroom? @relation(fields: [classroomId], references: [id])
+  title        String
+  materialType String
+  url          String?
+  uploadedById String?
+  uploadedBy   User?      @relation("MaterialAuthor", fields: [uploadedById], references: [id])
+  metadata     Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Snapshot {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
